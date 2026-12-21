@@ -11,6 +11,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let label = configuration.label
             .font(.headline)
+            .capsuleLabel()
             .foregroundStyle(isEnabled ? DS.Colors.onAccent : Color.secondary)
             .frame(maxWidth: .infinity, minHeight: DS.Size.button)
             .background(isEnabled ? DS.Colors.accent : DS.Colors.surfaceSunken, in: Capsule())
@@ -39,6 +40,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let label = configuration.label
             .font(.headline)
+            .capsuleLabel()
             .foregroundStyle(DS.Colors.accent)
             .frame(maxWidth: .infinity, minHeight: DS.Size.button)
             .contentShape(Capsule())
@@ -51,6 +53,46 @@ struct SecondaryButtonStyle: ButtonStyle {
                 .scaleEffect(configuration.isPressed && !reduceMotion ? DS.Motion.pressScale : 1)
                 .animation(DS.Motion.press, value: configuration.isPressed)
         }
+    }
+}
+
+private extension View {
+    /// Keeps a label inside its capsule: clear of the round ends, two lines at most, and
+    /// capped so the bar never takes over the screen.
+    func capsuleLabel() -> some View {
+        lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, DS.Space.l)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+}
+
+/// Two buttons side by side, or stacked at accessibility text sizes, where half the width
+/// can't hold a label.
+struct ButtonPair<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DS.Space.s))
+            : AnyLayout(HStackLayout(spacing: DS.Space.m))
+        layout { content }
+    }
+}
+
+/// Drops the second half of an accidental double tap. For buttons that become a different
+/// button in the same place: Next Round turns into Count Hands under the finger.
+nonisolated struct RepeatTapGuard {
+    static let window: Duration = .milliseconds(500)
+    private var last: ContinuousClock.Instant?
+
+    /// True when this tap should count. A dropped tap doesn't restart the wait.
+    mutating func accepts(at now: ContinuousClock.Instant = .now) -> Bool {
+        if let last, now - last < Self.window { return false }
+        last = now
+        return true
     }
 }
 

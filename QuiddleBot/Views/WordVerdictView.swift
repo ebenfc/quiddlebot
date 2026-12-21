@@ -52,8 +52,30 @@ struct WordVerdictSheet: View {
     private var term: String { word.text.lowercased() }
 
     var body: some View {
+        ScrollView {
+            text
+                .padding(DS.Space.screen)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .bottomActionBar { actions }
+        .presentationDetents([.custom(WordSheetHeight.self)])
+        .presentationDragIndicator(.visible)
+        .tint(DS.Colors.accent)
+        .task {
+            // Let the sheet finish sliding in before the (synchronous, main-thread) check.
+            try? await Task.sleep(for: .milliseconds(300))
+            hasDefinition = UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: term)
+        }
+        .sheet(isPresented: $showingDictionary) {
+            DictionaryLookupView(term: term)
+                .ignoresSafeArea()
+        }
+    }
+
+    private var text: some View {
         VStack(alignment: .leading, spacing: DS.Space.xl) {
-            ScreenTitle(title: word.text, subtitle: "\(word.points) points · \(word.letters) letters")
+            ScreenTitle(title: word.text, subtitle: "\(word.points) points · \(word.lettersText)")
 
             Label {
                 Text(verdict == .tableAccepted ? "The table accepted this word" : "Not in the built-in word list")
@@ -65,36 +87,27 @@ struct WordVerdictSheet: View {
 
             dictionaryArea
 
-            Spacer(minLength: 0)
-
-            if verdict == .tableAccepted {
-                Button("Not accepted after all") {
-                    onAccept(false)
-                    dismiss()
-                }
-                .buttonStyle(SecondaryButtonStyle())
-            } else {
-                Button("Table says it's good") {
-                    onAccept(true)
-                    dismiss()
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-
             Text("The check never changes the score. A lost challenge still goes through ⋯ › Lost a challenge.")
                 .font(DS.Typography.footnote)
                 .foregroundStyle(.secondary)
         }
-        .padding(DS.Space.screen)
-        .tint(DS.Colors.accent)
-        .task {
-            // Let the sheet finish sliding in before the (synchronous, main-thread) check.
-            try? await Task.sleep(for: .milliseconds(300))
-            hasDefinition = UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm: term)
-        }
-        .sheet(isPresented: $showingDictionary) {
-            DictionaryLookupView(term: term)
-                .ignoresSafeArea()
+    }
+
+    /// Pinned under the text, so the choice is always in reach.
+    @ViewBuilder
+    private var actions: some View {
+        if verdict == .tableAccepted {
+            Button("Not accepted after all") {
+                onAccept(false)
+                dismiss()
+            }
+            .buttonStyle(SecondaryButtonStyle())
+        } else {
+            Button("Table says it's good") {
+                onAccept(true)
+                dismiss()
+            }
+            .buttonStyle(PrimaryButtonStyle())
         }
     }
 
@@ -119,6 +132,16 @@ struct WordVerdictSheet: View {
                 .font(DS.Typography.detail)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Half the screen, as long as that holds the text: an iPhone SE needs more than half, and
+/// larger text needs more still. Past that the sheet scrolls.
+private struct WordSheetHeight: CustomPresentationDetent {
+    static func height(in context: Context) -> CGFloat? {
+        if context.dynamicTypeSize.isAccessibilitySize { return context.maxDetentValue }
+        let needed: CGFloat = context.dynamicTypeSize > .large ? 500 : 400
+        return min(max(context.maxDetentValue / 2, needed), context.maxDetentValue)
     }
 }
 

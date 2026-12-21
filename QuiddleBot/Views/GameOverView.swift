@@ -7,6 +7,9 @@ struct GameOverView: View {
 
     /// True only when this game finished just now, not when the app reopens on final scores.
     @State private var isCelebrating = false
+    /// Both ways on throw these scores away, so both ask first.
+    @State private var confirmNewPlayers = false
+    @State private var confirmRematch = false
 
     var body: some View {
         NavigationStack {
@@ -29,11 +32,16 @@ struct GameOverView: View {
             }
             .dsCanvas()
             .bottomActionBar {
-                HStack(spacing: DS.Space.m) {
-                    Button("New Players") { store.reset() }
+                ButtonPair {
+                    Button("New Players") { confirmNewPlayers = true }
                         .buttonStyle(SecondaryButtonStyle())
+                        // On the button itself: iOS 26 points the question at whatever it's on.
+                        .confirmationDialog("Start over with new players? These final scores will be lost.",
+                                            isPresented: $confirmNewPlayers, titleVisibility: .visible) {
+                            Button("New Players", role: .destructive) { store.reset() }
+                        }
                     Button {
-                        withAnimation(DS.Motion.standard) { store.rematch() }
+                        confirmRematch = true
                     } label: {
                         HStack(spacing: DS.Space.s) {
                             Image(systemName: "arrow.clockwise")
@@ -41,6 +49,12 @@ struct GameOverView: View {
                         }
                     }
                     .buttonStyle(PrimaryButtonStyle())
+                    .confirmationDialog("Play a rematch? These final scores will be lost.",
+                                        isPresented: $confirmRematch, titleVisibility: .visible) {
+                        Button("Rematch", role: .destructive) {
+                            withAnimation(DS.Motion.standard) { store.rematch() }
+                        }
+                    }
                 }
             }
             .overlay {

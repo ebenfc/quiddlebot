@@ -5,7 +5,7 @@ import SwiftUI
 struct RoundCounterView: View {
     let players: [String]
     let roundNumber: Int
-    /// The scores committed so far, handed out as the app goes to the background so a
+    /// The round so far, with the hand on screen, handed out as the app goes to the background so a
     /// half-counted round survives iOS closing the app.
     var onSnapshot: (RoundDraft) -> Void
     var onDone: (RoundDraft) -> Void
@@ -15,6 +15,7 @@ struct RoundCounterView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var session: RoundCountSession
     @State private var confirmDiscard = false
+    @State private var tapGuard = RepeatTapGuard()
     @State private var askPenalty = false
     @State private var penaltyText = ""
     /// Under 700 pt tall (iPhone SE), the keys and totals shrink so the words stay in view.
@@ -99,7 +100,7 @@ struct RoundCounterView: View {
         .tint(DS.Colors.accent)
         .onGeometryChange(for: Bool.self) { $0.size.height < DS.Size.compactHeight } action: { isCompact = $0 }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { onSnapshot(session.round) }
+            if phase == .background { onSnapshot(session.snapshot) }
         }
         .task {
             // The first counter ever opened pays the load once, off the main actor; after
@@ -276,10 +277,16 @@ struct RoundCounterView: View {
         }
 
         Button {
+            // The button stays put as the player changes, so a double tap would skip someone.
+            guard tapGuard.accepts() else { return }
             if session.nextPlayer != nil { session.advance() } else { finish() }
         } label: {
             HStack(spacing: DS.Space.s) {
-                if let next = session.nextPlayer {
+                // The note about a one-card word can be scrolled out of sight, so a button that
+                // won't work says why itself.
+                if let word = session.blockingWord {
+                    Text("“\(word)” needs another card")
+                } else if let next = session.nextPlayer {
                     Text("Next: \(players[next])")
                     Image(systemName: "arrow.right")
                 } else {
