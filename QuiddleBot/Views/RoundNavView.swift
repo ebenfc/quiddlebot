@@ -38,37 +38,45 @@ struct RoundNavView: View {
         return parts.joined(separator: " · ")
     }
 
+    @ViewBuilder
     private func pill(_ round: Int) -> some View {
         let status = status(for: round)
-        return Button {
-            onSelect(round)
-        } label: {
-            Group {
-                // The round being edited shows a pencil, so it differs from the current
-                // round by shape as well as color.
-                if status == .editing {
-                    Image(systemName: "pencil")
-                        .font(.subheadline.weight(.bold))
-                } else {
-                    Text("\(round)")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 34)
-            .foregroundStyle(foreground(for: status))
-            .background(fill(for: status), in: Capsule())
-            .overlay {
-                if status == .current || status == .editing {
-                    Capsule().strokeBorder(stroke(for: status), lineWidth: 2)
-                }
-            }
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
+        // Only a finished round is a button. The others are plain labels, not disabled
+        // buttons, which iOS would fade: the current round has to stand out.
+        if status == .completed {
+            Button { onSelect(round) } label: { pillFace(round, status) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Round \(round), \(label(for: status))")
+                .accessibilityHint("Edits this round")
+        } else {
+            pillFace(round, status)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Round \(round), \(label(for: status))")
         }
-        .buttonStyle(.plain)
-        .disabled(status != .completed)
-        .accessibilityLabel("Round \(round), \(label(for: status))")
-        .accessibilityHint(status == .completed ? "Edits this round" : "")
+    }
+
+    private func pillFace(_ round: Int, _ status: Status) -> some View {
+        Group {
+            // The round being edited shows a pencil, so it differs from the current
+            // round by shape as well as color.
+            if status == .editing {
+                Image(systemName: "pencil")
+                    .font(.subheadline.weight(.bold))
+            } else {
+                Text("\(round)")
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 34)
+        .foregroundStyle(foreground(for: status))
+        .background(fill(for: status), in: Capsule())
+        .overlay {
+            if status == .current || status == .editing {
+                Capsule().strokeBorder(stroke(for: status), lineWidth: 2)
+            }
+        }
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
     }
 
     private func status(for round: Int) -> Status {

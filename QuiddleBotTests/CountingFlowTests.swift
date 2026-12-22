@@ -91,6 +91,56 @@ struct RoundCountSessionTests {
         #expect(count.current == 1)
     }
 
+    @Test("The button can name the one-card word that blocks it")
+    func blockingWord() {
+        var count = session()
+        #expect(count.blockingWord == nil)
+        ["C", "A", "T"].forEach { count.currentHand.add($0) }
+        count.currentHand.nextWord()
+        count.currentHand.add("QU")
+        #expect(count.blockingWord == "QU")
+        count.currentHand.add("A")
+        #expect(count.blockingWord == nil)
+    }
+
+    @Test("Closing the app mid-hand keeps the cards, but the player isn't counted yet")
+    func snapshotKeepsHandOnScreen() {
+        var count = session()
+        ["A", "T"].forEach { count.currentHand.add($0) }
+        count.advance()
+        ["QU", "I", "Z"].forEach { count.currentHand.add($0) }
+        count.currentHand.nextWord()
+        count.currentHand.add("B")   // half a word: not a usable hand
+
+        let saved = count.snapshot
+        #expect(saved.countedHand(for: 0) == hand(["A", "T"]))
+        #expect(saved.uncountedPlayers == [1, 2])
+
+        let reopened = session(startingAt: 1, round: saved)
+        #expect(reopened.entry[1] == .cards)
+        #expect(reopened.currentHand.preview == hand(["QU", "I", "Z"], ["B"]))
+    }
+
+    @Test("A snapshot leaves finished, typed and untouched players alone")
+    func snapshotLeavesOthersAlone() {
+        var draft = RoundDraft(playerCount: 3)
+        draft.apply(hand(["A", "T"]), for: 0)
+        draft.scoreText[1] = "12"
+        #expect(session(startingAt: 0, round: draft).snapshot == draft)
+        #expect(session(startingAt: 1, round: draft).snapshot == draft)
+        #expect(session(startingAt: 2, round: draft).snapshot == draft)
+    }
+
+    @Test("Changing a counted hand mid-way asks for it to be finished again")
+    func snapshotOfRecount() {
+        var draft = RoundDraft(playerCount: 2)
+        draft.apply(hand(["A", "T"]), for: 0)
+        var count = session(round: draft)
+        count.currentHand.add("E")
+        #expect(count.snapshot.score(for: 0) == nil)
+        #expect(session(round: count.snapshot).currentHand.preview == hand(["A", "T"], ["E"]))
+    }
+
     @Test("Jumping between players keeps each one's cards")
     func jumpingKeepsCards() {
         var count = session()
@@ -193,6 +243,27 @@ struct RoundCountSessionTests {
         #expect(!count.hasChanges)
         count.currentHand.add("Q")
         #expect(count.hasChanges)
+    }
+}
+
+@Suite("Double taps")
+struct RepeatTapGuardTests {
+    @Test("The second half of a double tap is dropped; a later tap counts")
+    func dropsRepeat() {
+        var tapGuard = RepeatTapGuard()
+        let start = ContinuousClock.now
+        let counted = [0, 200, 450, 550].map { tapGuard.accepts(at: start + .milliseconds($0)) }
+        #expect(counted == [true, false, false, true])
+    }
+}
+
+@Suite("Word length wording")
+struct LettersTextTests {
+    @Test("One letter is singular")
+    func singular() {
+        #expect(Word(["B"]).lettersText == "1 letter")
+        #expect(Word(["QU"]).lettersText == "2 letters")
+        #expect(Word(["QU", "I", "Z"]).lettersText == "4 letters")
     }
 }
 

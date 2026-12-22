@@ -49,6 +49,12 @@ struct RoundCountSession: Equatable {
         entry[current] == .typed || hands[current].hand != nil || hands[current].isEmpty
     }
 
+    /// The one-card word that is holding up Next, as it reads, or nil when nothing is.
+    var blockingWord: String? {
+        guard !canLeaveCurrent else { return nil }
+        return hands[current].words.first { $0.count == 1 }?.joined()
+    }
+
     /// The next seat, or nil on the last player, where the button says Done.
     var nextPlayer: Int? { current + 1 < playerCount ? current + 1 : nil }
 
@@ -70,6 +76,18 @@ struct RoundCountSession: Equatable {
     mutating func finish() -> RoundDraft {
         if canLeaveCurrent { commitCurrent() }
         return round
+    }
+
+    /// The round as it stands, for saving when the app goes to the background. Cards still being
+    /// tapped are kept without a score, so if iOS closes the app they come back in the counter
+    /// but the player reads as "not counted yet": half a hand must never pass for a whole one.
+    var snapshot: RoundDraft {
+        let hand = hands[current].preview
+        guard entry[current] == .cards, hand != (round.countedHand(for: current) ?? Hand()) else { return round }
+        var saved = round
+        saved.clearScore(for: current)
+        if !hands[current].isEmpty { saved.hands[current] = hand }
+        return saved
     }
 
     /// Writes the current player's cards into the round when they aren't there yet. Passing

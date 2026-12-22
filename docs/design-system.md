@@ -36,5 +36,7 @@ This file holds the rules the code relies on.
 6. **Motion goes through `DS.Motion`.** Movement becomes a fade under Reduce Motion
    (`motionSafeTransition`, `DS.Motion.movement`); confetti plays once, for a finish.
 7. **Dynamic Type everywhere,** with caps only where a layout is fixed: keypad keys (plus the
-   large content viewer), the round pills, the scorecard grid, the counter's total card.
+   large content viewer), the round pills, the scorecard grid, the counter's total card and
+   one-card note, and the labels on the big buttons. At accessibility sizes, rows stack instead
+   of squeezing: paired buttons (`ButtonPair`), a player's name and total, a word's tiles and points.
 8. **One spacing scale:** 2, 4, 8, 12, 16, 20, 24. Radii: tile 8, control 14, card 22.

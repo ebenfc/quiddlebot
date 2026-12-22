@@ -2,6 +2,16 @@ import Foundation
 import Observation
 import os
 
+/// The setup screen's choices before Start Game.
+nonisolated struct SetupDraft: Codable, Equatable {
+    var playerCount = 2
+    var names = ["", "", "", ""]
+    var mostWordsForTwo = false
+
+    /// A damaged file must not crash the screen that indexes into `names`.
+    var isValid: Bool { (2...4).contains(playerCount) && names.count == 4 }
+}
+
 /// The one source of truth for the current game, saved to disk after every change.
 @Observable
 final class GameStore {
@@ -29,6 +39,7 @@ final class GameStore {
         celebrationPending = false
         persist()
         clearDrafts()
+        saveSetup(SetupDraft())
     }
 
     /// Records the current round. The same path handles every round, including the last,
@@ -127,6 +138,38 @@ final class GameStore {
     /// Next to the game file: game.json, game-drafts.json.
     private var draftsURL: URL {
         let name = fileURL.deletingPathExtension().lastPathComponent + "-drafts.json"
+        return fileURL.deletingLastPathComponent().appending(path: name)
+    }
+
+    // MARK: - Setup in progress
+
+    /// Saves the names typed on the setup screen when the app goes to the background, for the
+    /// same reason as `saveDrafts`. Starting the game clears them; a blank setup saves nothing.
+    func saveSetup(_ setup: SetupDraft) {
+        guard setup != SetupDraft() else {
+            try? FileManager.default.removeItem(at: setupURL)
+            return
+        }
+        do {
+            try FileManager.default.createDirectory(at: setupURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try JSONEncoder().encode(setup).write(to: setupURL, options: .atomic)
+        } catch {
+            log.error("Could not save the setup screen: \(error.localizedDescription)")
+        }
+    }
+
+    /// What `saveSetup` kept, or a blank setup.
+    func restoredSetup() -> SetupDraft {
+        guard let data = try? Data(contentsOf: setupURL),
+              let setup = try? JSONDecoder().decode(SetupDraft.self, from: data), setup.isValid
+        else { return SetupDraft() }
+        return setup
+    }
+
+    /// Next to the game file: game-setup.json.
+    private var setupURL: URL {
+        let name = fileURL.deletingPathExtension().lastPathComponent + "-setup.json"
         return fileURL.deletingLastPathComponent().appending(path: name)
     }
 

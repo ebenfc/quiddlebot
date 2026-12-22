@@ -66,10 +66,13 @@ struct PlayerScoreRow: View {
     /// The scoreboard marks the leader with a crown; the standings use the medal instead.
     var showsCrown = false
     var avatarSize: CGFloat = DS.Avatar.large
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: DS.Space.m) {
-            if let rank { RankMedal(rank: rank) }
+            if let rank {
+                RankMedal(rank: rank).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
             PlayerAvatar(seat: seat, in: names, size: avatarSize)
 
             VStack(alignment: .leading, spacing: DS.Space.xxs) {
@@ -85,6 +88,8 @@ struct PlayerScoreRow: View {
                             .motionSafeTransition(.scale.combined(with: .opacity))
                     }
                 }
+                // At accessibility sizes the total goes under the name, so both fit.
+                if typeSize.isAccessibilitySize { ScoreNumeral(total, style: .large) }
                 if let detail {
                     Text(detail)
                         .font(DS.Typography.caption)
@@ -94,7 +99,7 @@ struct PlayerScoreRow: View {
 
             Spacer(minLength: DS.Space.s)
 
-            ScoreNumeral(total, style: .large)
+            if !typeSize.isAccessibilitySize { ScoreNumeral(total, style: .large) }
         }
         .padding(.horizontal, DS.Space.m)
         .padding(.vertical, DS.Space.m)

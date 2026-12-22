@@ -60,6 +60,9 @@ struct ScoreNumeral: View {
     var body: some View {
         Text(text)
             .font(style.font)
+            // "214" broken over two lines reads as two numbers; shrink it instead.
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .contentTransition(.numericText(value: Double(value ?? 0)))
     }
 

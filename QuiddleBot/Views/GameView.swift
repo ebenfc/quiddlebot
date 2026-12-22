@@ -13,6 +13,7 @@ struct GameView: View {
     /// again whenever the round counter closes, and a round the scorekeeper just cancelled
     /// must not return.
     @State private var didRestore = false
+    @State private var tapGuard = RepeatTapGuard()
     @State private var confirmEndEarly = false
     @State private var confirmNewGame = false
     /// Who the round counter opens on, while it is showing.
@@ -117,7 +118,8 @@ struct GameView: View {
     private static let roundAnchor = "round"
 
     /// The main action, pinned above the home indicator. One button walks the round:
-    /// Count Hands until everyone has a score, then Next Round.
+    /// Count Hands until everyone has a score, then Next Round. The buttons trade places
+    /// under the finger, so `tapGuard` drops the second half of a double tap.
     @ViewBuilder
     private var actionBar: some View {
         let draft = activeDraft
@@ -132,6 +134,7 @@ struct GameView: View {
             }
             if !isEditing, let first = uncounted.first {
                 Button {
+                    guard tapGuard.accepts() else { return }
                     startCounting(at: first)
                 } label: {
                     HStack(spacing: DS.Space.s) {
@@ -142,10 +145,14 @@ struct GameView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
             } else if isEditing {
-                HStack(spacing: DS.Space.m) {
-                    Button("Cancel", action: cancelEdit)
-                        .buttonStyle(SecondaryButtonStyle())
+                ButtonPair {
+                    Button("Cancel") {
+                        guard tapGuard.accepts() else { return }
+                        cancelEdit()
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
                     Button("Save Changes") {
+                        guard tapGuard.accepts() else { return }
                         if let round { saveEdit(round) }
                     }
                     .buttonStyle(PrimaryButtonStyle())
@@ -153,6 +160,7 @@ struct GameView: View {
                 }
             } else {
                 Button {
+                    guard tapGuard.accepts() else { return }
                     if let round { submit(round) }
                 } label: {
                     HStack(spacing: DS.Space.s) {

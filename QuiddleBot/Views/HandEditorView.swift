@@ -22,6 +22,7 @@ struct HandEditorView: View {
     }
 
     @State private var reviewing: WordReview?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.l) {
@@ -35,8 +36,6 @@ struct HandEditorView: View {
                                             tableAccepted: draft.isTableAccepted(review.index)),
                                  verdict: verdict,
                                  onAccept: { draft.setTableAccepted($0, forWord: review.index) })
-                    .presentationDetents([.medium])
-                    .presentationDragIndicator(.visible)
             }
         }
     }
@@ -65,6 +64,8 @@ struct HandEditorView: View {
                      systemImage: "exclamationmark.triangle.fill",
                      tone: .warning,
                      actionTitle: "Move to leftovers") { draft.moveWordToLeftovers(index) }
+            // Past this size the note alone would fill the space above the keypad.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private var wordsSection: some View {
@@ -97,42 +98,19 @@ struct HandEditorView: View {
             } else {
                 // Leading, not a third line on the trailing side: the rows are tile-high and
                 // the tiles already scroll, so a 44 pt target here costs nothing that matters.
-                if let verdict = verdict(for: index) {
-                    WordVerdictBadge(verdict: verdict) { reviewing = WordReview(index: index) }
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DS.Space.xs) {
-                        ForEach(faces.indices, id: \.self) { position in
-                            Button {
-                                draft.removeCard(word: index, at: position)
-                            } label: {
-                                LetterTile(face: faces[position])
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(faces[position])
-                            .accessibilityHint("Removes this card")
-                            // Selecting a row is a tap on its background, which VoiceOver
-                            // can't reach past the tiles; offer it on every tile instead.
-                            .accessibilityAction(named: "Add cards to this word") { draft.selectWord(index) }
+                // At accessibility sizes the points go under the tiles, which need the width.
+                let row = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Space.xs))
+                    : AnyLayout(HStackLayout(spacing: DS.Space.s))
+                row {
+                    HStack(spacing: DS.Space.s) {
+                        if let verdict = verdict(for: index) {
+                            WordVerdictBadge(verdict: verdict) { reviewing = WordReview(index: index) }
                         }
+                        tiles(index)
                     }
-                    .padding(.vertical, DS.Space.xxs)
+                    wordTotals(word, isLongest: index == longestWordIndex)
                 }
-                VStack(alignment: .trailing, spacing: DS.Space.xxs) {
-                    ScoreNumeral(word.points, style: .small)
-                    if index == longestWordIndex {
-                        Label("\(word.letters) letters", systemImage: "star.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(DS.Colors.bonusText)
-                            .accessibilityLabel("Longest word, \(word.letters) letters")
-                    } else {
-                        Text("\(word.letters) letters")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .fixedSize()
             }
         }
         .padding(DS.Space.s)
@@ -145,6 +123,50 @@ struct HandEditorView: View {
         .onTapGesture { draft.selectWord(index) }
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .id(HandScrollTarget.word(index))
+    }
+
+    private func tiles(_ index: Int) -> some View {
+        let faces = draft.words[index]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DS.Space.xs) {
+                ForEach(faces.indices, id: \.self) { position in
+                    Button {
+                        draft.removeCard(word: index, at: position)
+                    } label: {
+                        LetterTile(face: faces[position])
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(faces[position])
+                    .accessibilityHint("Removes this card")
+                    // Selecting a row is a tap on its background, which VoiceOver
+                    // can't reach past the tiles; offer it on every tile instead.
+                    .accessibilityAction(named: "Add cards to this word") { draft.selectWord(index) }
+                }
+            }
+            .padding(.vertical, DS.Space.xxs)
+        }
+    }
+
+    private func wordTotals(_ word: Word, isLongest: Bool) -> some View {
+        let letters = word.lettersText
+        let stack = typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: DS.Space.m))
+            : AnyLayout(VStackLayout(alignment: .trailing, spacing: DS.Space.xxs))
+        return stack {
+            ScoreNumeral(word.points, style: .small)
+            if isLongest {
+                Label(letters, systemImage: "star.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(DS.Colors.bonusText)
+                    .accessibilityLabel("Longest word, \(letters)")
+            } else {
+                Text(letters)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize()
     }
 
     // MARK: - Leftovers

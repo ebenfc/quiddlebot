@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SetupView: View {
     @Environment(GameStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var playerCount = 2
     @State private var names = Array(repeating: "", count: 4)
@@ -72,6 +73,18 @@ struct SetupView: View {
                 .buttonStyle(PrimaryButtonStyle())
             }
             .toolbar(.hidden, for: .navigationBar)
+        }
+        .onAppear {
+            // After iOS closed the app before Start Game, bring the names back.
+            let setup = store.restoredSetup()
+            playerCount = setup.playerCount
+            names = setup.names
+            mostWordsForTwo = setup.mostWordsForTwo
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
+            store.saveSetup(SetupDraft(playerCount: playerCount, names: names,
+                                       mostWordsForTwo: mostWordsForTwo))
         }
     }
 

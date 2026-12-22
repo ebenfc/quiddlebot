@@ -75,6 +75,32 @@ struct DraftPersistenceTests {
     }
 }
 
+@Suite("Setup in progress")
+struct SetupPersistenceTests {
+    private let url = FileManager.default.temporaryDirectory
+        .appending(path: "quiddlebot-test-\(UUID().uuidString).json")
+
+    @Test("Typed names survive the app being closed, until the game starts")
+    func survivesRelaunch() {
+        let setup = SetupDraft(playerCount: 3, names: ["Ada", "Ben", "", ""], mostWordsForTwo: true)
+        let store = GameStore(fileURL: url)
+        store.saveSetup(setup)
+        #expect(GameStore(fileURL: url).restoredSetup() == setup)
+
+        store.start(players: ["Ada", "Ben", "Cy"], rules: .official(playerCount: 3))
+        #expect(GameStore(fileURL: url).restoredSetup() == SetupDraft())
+        store.reset()
+    }
+
+    @Test("A setup that doesn't fit the screen is ignored")
+    func invalidIgnored() {
+        let store = GameStore(fileURL: url)
+        store.saveSetup(SetupDraft(playerCount: 9, names: ["Ada"]))
+        #expect(store.restoredSetup() == SetupDraft())
+        store.saveSetup(SetupDraft())
+    }
+}
+
 @Suite("Celebration")
 struct CelebrationTests {
     @Test("Finishing a game celebrates once; reopening on final scores doesn't")

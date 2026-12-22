@@ -86,7 +86,7 @@ struct CardKeypadView: View {
             onBackspace()
         } label: {
             Image(systemName: "delete.left")
-                .font(.title3.weight(.medium))
+                .font(.system(size: min(faceSize, 28) * 0.9, weight: .medium))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(KeyStyle(fill: KeyFill.function))

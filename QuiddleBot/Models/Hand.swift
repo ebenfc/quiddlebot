@@ -47,6 +47,9 @@ nonisolated struct Word: Codable, Equatable, Hashable, Sendable {
 
     /// Length for the Longest Word bonus, in letters: TH·E is 3.
     var letters: Int { CardValues.letterCount(ofFaces: faces) }
+
+    /// "1 letter", "4 letters".
+    var lettersText: String { letters == 1 ? "1 letter" : "\(letters) letters" }
 }
 
 /// One player's hand as counted in the word calculator: the words they laid down and the

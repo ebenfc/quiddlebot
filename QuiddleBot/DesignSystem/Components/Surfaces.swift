@@ -41,20 +41,32 @@ struct NoticeBanner: View {
     var actionTitle: String? = nil
     var action: (() -> Void)? = nil
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: DS.Space.m) {
-            Image(systemName: systemImage)
-                .foregroundStyle(DS.Colors.status(tone))
-                .accessibilityHidden(true)
-            Text(text)
-                .font(DS.Typography.detail)
-                .foregroundStyle(tone == .neutral ? Color.secondary : Color.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        // At accessibility sizes the action goes under the text instead of squeezing it.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: DS.Space.m))
+        layout {
+            HStack(spacing: DS.Space.m) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(DS.Colors.status(tone))
+                    .accessibilityHidden(true)
+                Text(text)
+                    .font(DS.Typography.detail)
+                    .foregroundStyle(tone == .neutral ? Color.secondary : Color.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .font(DS.Typography.label)
-                    .buttonStyle(.borderless)
-                    .frame(minHeight: DS.Size.minTap)
+                // The height goes on the label, so all of it taps and not just the words.
+                Button(action: action) {
+                    Text(actionTitle)
+                        .frame(minHeight: DS.Size.minTap)
+                        .contentShape(Rectangle())
+                }
+                .font(DS.Typography.label)
+                .buttonStyle(.borderless)
             }
         }
         .padding(.horizontal, DS.Space.l)
