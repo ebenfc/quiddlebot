@@ -22,6 +22,9 @@ final class GameStore {
     /// Set when this session finishes a game, so the confetti and the success haptic play
     /// once, for the finish itself, and not every time the app reopens on final scores.
     private(set) var celebrationPending = false
+    /// True while the saved game on disk can't be read. The file stays where it is, so a later
+    /// launch can try again, until a new game needs its place: then `persist` sets it aside.
+    private(set) var hasUnreadableSave = false
 
     private let fileURL: URL
     private let log = Logger(subsystem: "com.ebencarey.quiddlebot", category: "store")
@@ -186,6 +189,7 @@ final class GameStore {
     }
 
     private func persist() {
+        setAsideUnreadableSave()
         do {
             if let game {
                 try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
@@ -201,15 +205,38 @@ final class GameStore {
         }
     }
 
+    /// Renames an unreadable save (game-damaged.json, game-damaged-2.json, …) so that saving
+    /// the new game doesn't overwrite it.
+    private func setAsideUnreadableSave() {
+        guard hasUnreadableSave else { return }
+        hasUnreadableSave = false
+        let base = fileURL.deletingPathExtension().lastPathComponent + "-damaged"
+        let folder = fileURL.deletingLastPathComponent()
+        var kept = folder.appending(path: base + ".json")
+        var number = 2
+        while FileManager.default.fileExists(atPath: kept.path) {
+            kept = folder.appending(path: "\(base)-\(number).json")
+            number += 1
+        }
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: kept)
+        } catch {
+            // The game being played now matters more than the one that can't be read.
+            log.error("Could not set the unreadable save aside: \(error.localizedDescription)")
+        }
+    }
+
     private func load() {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         do {
             let data = try Data(contentsOf: fileURL)
             game = try JSONDecoder().decode(Game.self, from: data)
         } catch {
-            // A corrupt or incompatible save should not brick the app: start fresh.
+            // A corrupt or incompatible save should not brick the app: start fresh, say so
+            // (RootView), and keep the file.
             log.error("Could not load saved game, starting fresh: \(error.localizedDescription)")
             game = nil
+            hasUnreadableSave = true
         }
     }
 }
