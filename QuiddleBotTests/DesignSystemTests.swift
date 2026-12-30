@@ -101,6 +101,56 @@ struct SetupPersistenceTests {
     }
 }
 
+@Suite("Unreadable saves")
+struct UnreadableSaveTests {
+    private let folder = FileManager.default.temporaryDirectory
+        .appending(path: "quiddlebot-test-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private var url: URL { folder.appending(path: "game.json") }
+
+    private func damage(_ text: String) throws -> Data {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = Data(text.utf8)
+        try data.write(to: url)
+        return data
+    }
+
+    @Test("A damaged save is reported, and left alone until a new game starts")
+    func reported() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let damaged = try damage("{\"players\":[\"Ada\"")
+        let store = GameStore(fileURL: url)
+        #expect(store.game == nil)
+        #expect(store.hasUnreadableSave)
+        #expect(try Data(contentsOf: url) == damaged)
+    }
+
+    @Test("Starting a new game keeps every damaged save, and saves the new game")
+    func keptAside() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (text, name) in [("first", "game-damaged.json"), ("second", "game-damaged-2.json")] {
+            let damaged = try damage(text)
+            let store = GameStore(fileURL: url)
+            store.start(players: ["Ada", "Ben"], rules: .official(playerCount: 2))
+            #expect(!store.hasUnreadableSave)
+            #expect(try Data(contentsOf: folder.appending(path: name)) == damaged)
+
+            let reopened = GameStore(fileURL: url)
+            #expect(reopened.game?.players == ["Ada", "Ben"])
+            #expect(!reopened.hasUnreadableSave)
+        }
+        #expect(try Data(contentsOf: folder.appending(path: "game-damaged.json")) == Data("first".utf8))
+    }
+
+    @Test("No save, or a good one, reports nothing")
+    func quietOtherwise() {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = GameStore(fileURL: url)
+        #expect(!store.hasUnreadableSave)
+        store.start(players: ["Ada", "Ben"], rules: .official(playerCount: 2))
+        #expect(!GameStore(fileURL: url).hasUnreadableSave)
+    }
+}
+
 @Suite("Celebration")
 struct CelebrationTests {
     @Test("Finishing a game celebrates once; reopening on final scores doesn't")

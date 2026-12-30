@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(GameStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showUnreadableSave = false
 
     /// The phone sits on the table between hands, so it must not lock mid-game. One place,
     /// driven by state: a sheet or the round counter covering the game screen doesn't turn it
@@ -28,6 +29,12 @@ struct RootView: View {
         .tint(DS.Colors.accent)
         .onChange(of: keepsScreenAwake, initial: true) { _, awake in
             UIApplication.shared.isIdleTimerDisabled = awake
+        }
+        .onAppear { showUnreadableSave = store.hasUnreadableSave }
+        .alert("We couldn’t open your last game", isPresented: $showUnreadableSave) {
+            Button("OK") {}
+        } message: {
+            Text("The saved file can’t be read. We’ll keep it, and you can start a new game.")
         }
     }
 }
